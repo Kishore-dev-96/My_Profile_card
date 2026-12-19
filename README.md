@@ -86,7 +86,6 @@ Manually tested for:
 Software Engineer (Fresher) | Python, Cloud & AI
 
 - GitHub: [Kishore-dev-96](https://github.com/Kishore-dev-96)
-- LinkedIn: [add your link]
 - Email: middinakishoreyadav2005@gmail.com
 
 ## License
