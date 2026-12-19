@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal profile</title>
+<script>
+// Apply the stored preference before styles are painted.
+try {
+  const saved = localStorage.getItem('profile-theme');
+  document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved :
+    matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+} catch {
+  document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+</script>
+<style>
+/* Theme and layout */
+:root {
+  color-scheme: light;
+  --ink: #17233a; --muted: #43536b; --glass: rgba(255,255,255,.77);
+  --border: rgba(255,255,255,.9); --chip: #e5ebff; --accent: #3949a1;
+  --button: #34459b; --button-ink: white; --focus: #384dc4;
+  --gradient: linear-gradient(135deg,#d9e9ff,#f8d9df 55%,#ffe5c6);
+  --shadow: 0 24px 70px rgba(60,65,110,.19);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f1f3ff; --muted: #b9c6e2; --glass: rgba(19,27,49,.82);
+  --border: rgba(166,187,255,.25); --chip: #293654; --accent: #c0caff;
+  --button: #b8c5ff; --button-ink: #18234d; --focus: #b9c8ff;
+  --gradient: linear-gradient(135deg,#10162c,#192347 55%,#29203e);
+  --shadow: 0 24px 70px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { font-family: system-ui, sans-serif; color: var(--ink); background: var(--gradient); isolation: isolate; }
+#sky, .backdrop { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.backdrop { background: linear-gradient(135deg,#d9e9ff,#f8d9df 55%,#ffe5c6); z-index: -2; }
+.backdrop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg,#10162c,#192347 55%,#29203e); opacity: 0; transition: opacity .35s; }
+[data-theme="dark"] .backdrop::after { opacity: 1; }
+#sky { z-index: -1; }
+main { min-height: 100svh; display: grid; grid-template-columns: minmax(0,1fr); place-items: center; padding: 76px 16px 32px; }
+button, a { font: inherit; }
+button, .action, .chip, .links a { min-height: 44px; }
+button, .action { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+#theme { position: absolute; top: 16px; right: 16px; border: 1px solid var(--border); border-radius: 30px; background: var(--glass); color: var(--ink); padding: 0 17px; }
+.card { width: min(100%, 920px); min-width: 0; padding: clamp(18px, 5vw, 42px); border: 1px solid var(--border); border-radius: 28px; background: var(--glass); box-shadow: var(--shadow); backdrop-filter: blur(22px); overflow-wrap: anywhere; position: relative; }
+.card::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; background: linear-gradient(120deg,#7489ee,#ce82bd,#e8a582,#7489ee); background-size: 300% 300%; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; pointer-events: none; animation: border-flow 12s ease infinite; }
+@keyframes border-flow { 50% { background-position: 100% 50%; } }
+.tabs { display: flex; gap: 4px; overflow-x: auto; position: relative; margin: 20px 0 16px; border-bottom: 1px solid var(--accent); }
+.tabs button { background: transparent; border: 0; color: var(--muted); padding: 0 16px; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--accent); font-weight: 700; }
+.tabs button:focus-visible { outline-offset: -4px; }
+.tab-indicator { position: absolute; bottom: 0; height: 3px; background: var(--accent); border-radius: 3px; transition: transform .25s, width .25s; pointer-events: none; }
+.tab-panel:not([hidden]) { animation: panel-in .35s both; }
+.tab-panel:not([hidden]) > * { animation: arrive .35s both; }
+.tab-panel:not([hidden]) > :nth-child(2) { animation-delay: .06s; }
+.tab-panel:not([hidden]) > :nth-child(3) { animation-delay: .12s; }
+@keyframes panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.entry { border: 1px solid var(--border); background: var(--chip); border-radius: 14px; padding: 14px; margin: 8px 0; }
+.entry h3, .entry p { margin: 0 0 4px; }
+.entry p { color: var(--muted); }
+.project-note { color: var(--muted); font-size: .9rem; }
+.project-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+@media (min-width: 901px) { .project-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.project-card { position: relative; min-width: 0; border: 1px solid var(--border); background: var(--chip); border-radius: 16px; padding: 16px; animation: arrive .4s both; }
+.project-card:nth-child(2) { animation-delay: .08s; }
+.project-card h3, .project-card p { margin: 0 0 8px; }
+.project-subtitle { color: var(--accent); font-weight: 600; }
+.project-summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.project-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.project-tag { background: var(--glass); color: var(--ink); border: 1px solid var(--border); border-radius: 20px; padding: 4px 9px; font-size: .8rem; }
+.project-trigger { border: 1px solid var(--accent); border-radius: 12px; background: transparent; color: var(--ink); padding: 0 12px; }
+.project-trigger::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.project-card:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+#project-dialog { width: min(620px,calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; overflow-wrap: anywhere; background: var(--chip); }
+#project-dialog[open] { animation: project-in .22s ease both; }
+#project-dialog.closing { animation: project-out .18s ease both; }
+@keyframes project-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes project-out { to { opacity: 0; transform: translateY(12px); } }
+.project-dialog-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#project-dialog h2 { color: var(--ink); font-size: 1.5rem; text-transform: none; letter-spacing: normal; }
+#project-dialog h3 { margin: 16px 0 6px; }
+#project-dialog ul { padding-left: 22px; line-height: 1.5; }
+#project-dialog li { margin: 6px 0; }
+@media (max-width: 599px) {
+  #project-dialog { position: fixed; inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; max-height: 90dvh; border-radius: 20px 20px 0 0; }
+}
+.icon-link { min-height: 48px; display: inline-flex !important; align-items: center; justify-content: center; gap: 9px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 14px; position: relative; background: linear-gradient(135deg,var(--chip),var(--glass)); font-weight: 650; text-decoration: none; transition: transform .2s, box-shadow .2s, background-color .2s; }
+.icon-link svg { flex: 0 0 auto; }
+.icon-link:hover { transform: translateY(-3px); box-shadow: var(--shadow); background: var(--glass); }
+.icon-link:active { transform: translateY(0); }
+.icon-link svg, .action svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.action { gap: 8px; text-decoration: none; position: relative; overflow: hidden; }
+.action:hover, .icon-link:hover { transform: translateY(-2px); }
+.action::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0; pointer-events: none; }
+.action:active::after { animation: ripple .4s ease-out; }
+@keyframes ripple { from { opacity: .2; clip-path: circle(0 at center); } to { opacity: 0; clip-path: circle(100% at center); } }
+.hint { color: var(--muted); font-size: .8rem; margin: 12px 0 0; }
+dialog { color: var(--ink); background: var(--glass); border: 1px solid var(--border); border-radius: 20px; width: min(340px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; box-shadow: var(--shadow); }
+dialog .action { margin-top: 8px; overflow-wrap: anywhere; white-space: normal; }
+dialog::backdrop { background: rgba(12,19,40,.55); }
+#qr { display: block; width: min(100%, 240px); height: auto; margin: 12px auto; image-rendering: pixelated; background: white; }
+[hidden] { display: none !important; }
+@media (min-width: 701px) { .hint { display: block; } }
+@media (max-width: 700px) {
+  .hint { display: none; }
+  .actions { flex-direction: column; }
+  .actions .action { width: 100%; }
+  .links { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .icon-link { padding: 0 8px; }
+}
+.card > * { animation: arrive .65s both; }
+.card > :nth-child(2) { animation-delay: .09s; }
+.card > :nth-child(3) { animation-delay: .16s; }
+.card > :nth-child(4) { animation-delay: .23s; }
+.card > :nth-child(5) { animation-delay: .3s; }
+@keyframes arrive { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.profile-top { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.avatar { width: 88px; height: 88px; padding: 3px; border-radius: 50%; background: linear-gradient(135deg,#6076db,#d286bd,#eaa07b); animation: float 5s ease-in-out infinite; flex: 0 0 auto; }
+.avatar-face { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: linear-gradient(135deg,#465cbb,#854586); color: white; font-size: 26px; font-weight: 700; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes float { 50% { transform: translateY(-4px); } }
+.availability { display: inline-flex; align-items: center; gap: 8px; border-radius: 24px; background: var(--chip); padding: 8px 12px; font-size: .88rem; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #16834e; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px rgba(22,131,78,.16); } }
+.greeting { color: var(--accent); font-weight: 600; min-height: 1.5em; margin: 14px 0 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.location { color: var(--muted); margin: 6px 0 0; }
+.tagline { font-weight: 600; margin: 12px 0 0; }
+.skill-details { margin: 10px 0 0; color: var(--muted); line-height: 1.6; }
+.chip[aria-expanded="true"] { border-color: var(--accent); }
+h1 { font-size: clamp(1.85rem, 6vw, 2.65rem); line-height: 1.12; margin: 18px 0 4px; overflow-wrap: anywhere; }
+.role { font-weight: 650; color: var(--accent); margin: 0; }
+.about-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; color: var(--muted); line-height: 1.6; margin: 12px 0 0; }
+.about-layout > * { min-width: 0; overflow-wrap: anywhere; }
+.about-layout p { margin: 0; }
+.about-bring h2, .about-looking h2 { text-transform: none; letter-spacing: normal; font-size: 1rem; color: var(--ink); }
+.about-bring ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.about-bring li { position: relative; padding-left: 20px; animation: about-reveal .4s both; }
+.about-bring li:nth-child(2) { animation-delay: .06s; }
+.about-bring li:nth-child(3) { animation-delay: .12s; }
+.about-bring li:nth-child(4) { animation-delay: .18s; }
+.about-bring li::before { content: ""; position: absolute; left: 2px; top: .65em; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.about-looking { background: var(--chip); border-left: 3px solid var(--accent); border-radius: 12px; padding: 16px; }
+.about-skills { min-width: 0; }
+@keyframes about-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (min-width: 901px) {
+  .about-layout { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "intro bring" "looking bring" "skills skills"; align-items: start; gap: 16px 24px; }
+  .about-intro { grid-area: intro; }
+  .about-bring { grid-area: bring; }
+  .about-looking { grid-area: looking; }
+  .about-skills { grid-area: skills; }
+}
+h2 { font-size: .8rem; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.chips, .links, .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid transparent; border-radius: 24px; background: var(--chip); color: var(--ink); padding: 0 12px; max-width: 100%; overflow-wrap: anywhere; }
+.chip.active, .chip:hover, .chip:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.links { margin: 16px 0; gap: 16px; }
+.links a { display: inline-flex; align-items: center; color: var(--accent); text-underline-offset: 4px; overflow-wrap: anywhere; min-width: 44px; max-width: 100%; }
+.chips > *, .actions > * { min-width: 0; }
+.action { display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; border-radius: 14px; border: 1px solid var(--accent); background: transparent; color: var(--ink); max-width: 100%; }
+.primary { background: var(--button); color: var(--button-ink); border-color: transparent; }
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--ink); color: var(--button-ink); border-radius: 12px; padding: 0; z-index: 2; pointer-events: none; }
+#toast:not(:empty) { color: var(--button-ink); background: var(--button); }
+#toast:not(:empty) { padding: 12px 20px; }
+[data-theme] body, .card, button, .action { transition: background-color .35s, color .35s, border-color .35s, box-shadow .35s; }
+/* Profile layout and action hierarchy */
+.card { width: min(100%, 960px); padding: clamp(16px, 4vw, 40px); }
+.profile-top { align-items: flex-start; gap: 16px; }
+.profile-top header { flex: 1 1 260px; min-width: 0; }
+.profile-top .availability { margin-left: auto; }
+.profile-top .greeting { margin: 0; }
+.profile-top h1 { margin: 4px 0 8px; }
+.tagline { font-weight: 400; color: var(--muted); margin-top: 8px; }
+.project-summary { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.5; }
+.experience-grid { display: grid; grid-template-columns: minmax(0,1fr); align-items: stretch; gap: 16px; }
+@media (min-width: 901px) { .experience-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+.experience-card { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; }
+.experience-card { min-width: 0; animation: experience-reveal .4s both; transition: transform .2s, box-shadow .2s; }
+@keyframes experience-reveal { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@media (min-width: 600px) and (max-width: 900px) { .experience-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .experience-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+}
+.experience-card h3, .experience-card p { min-width: 0; overflow-wrap: anywhere; }
+.copy-details-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: .875rem; }
+.copy-details-line button { border: 0; background: transparent; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; padding: 0 4px; }
+.experience-card .project-tags { margin-top: auto; padding-top: 8px; }
+.experience-card:nth-child(3) { animation-delay: .16s; }
+.experience-badge { color: var(--accent); border: 1px solid var(--accent); border-radius: 20px; padding: 4px 8px; font-size: .8rem; font-weight: 600; margin-bottom: 12px; }
+.experience-summary { color: var(--muted); line-height: 1.5; }
+.project-grid .project-card { display: flex; flex-direction: column; align-items: flex-start; padding: 24px; }
+.project-trigger { margin-top: auto; }
+.actions { gap: 8px; }
+.secondary { border: 1px solid var(--accent); color: var(--accent); }
+.more-actions { margin-top: 16px; }
+.more-actions > span { display: block; color: var(--muted); font-size: .875rem; margin-bottom: 8px; }
+.ghost { border: 1px solid var(--border); color: var(--muted); background: transparent; }
+.links { display: flex; flex-wrap: nowrap; gap: 8px; }
+.icon-link { border-radius: 12px; }
+.icon-link::after { content: attr(aria-label); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--button-ink); padding: 4px 8px; border-radius: 6px; font-size: .75rem; white-space: nowrap; opacity: 0; pointer-events: none; }
+.icon-link:hover::after, .icon-link:focus-visible::after { opacity: 1; }
+.hint { font-size: .75rem; }
+@media (min-width: 701px) {
+  .profile-top { align-items: center; }
+}
+@media (max-width: 700px) {
+  .profile-top { flex-direction: column; align-items: flex-start; }
+  .profile-top header { flex: none; }
+  .profile-top .availability { margin-left: 0; order: -1; }
+  .profile-top .avatar { order: -2; }
+  .more-actions .actions { flex-direction: row; flex-wrap: wrap; }
+  .more-actions .actions .action { width: auto; }
+  .links { display: flex; }
+  .hint { display: none; }
+}
+@media (max-width: 599px) {
+  .icon-link { width: 48px; min-width: 48px !important; height: 48px; padding: 0; }
+  .icon-link span { display: none; }
+  .icon-link:first-child::after { left: 0; transform: none; }
+}
+@media (hover: none), (pointer: coarse) { .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .about-bring li { animation: none; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .avatar, .dot { animation: none; }
+  .card::before, .action:active::after { animation: none; }
+  .project-card, #project-dialog[open], #project-dialog.closing { animation: none; }
+  .experience-card { animation: none; transition: none; }
+  .action:hover, .icon-link:hover { transform: none; }
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<canvas id="sky" aria-hidden="true"></canvas>
+<button id="theme" type="button" aria-pressed="false">Dark mode</button>
+<main>
+<article class="card" aria-labelledby="name">
+<div class="profile-top">
+<div class="avatar" id="avatar"><div class="avatar-face" id="avatar-face" aria-hidden="true"></div></div>
+<header><p class="greeting"><span id="greeting" aria-hidden="true"></span><span id="greeting-reader" class="sr-only"></span></p><h1 id="name"></h1><p class="role" id="role"></p><p class="location" id="location"></p><p class="tagline" id="tagline"></p></header>
+<span class="availability"><span class="dot" aria-hidden="true"></span><span id="availability"></span></span>
+</div>
+<div class="tabs" id="tabs" role="tablist" aria-label="Profile sections"><span class="tab-indicator" aria-hidden="true"></span></div>
+<section id="panel-about" class="tab-panel" role="tabpanel" tabindex="0">
+<div class="about-layout">
+<p class="about-intro" id="about-intro"></p>
+<section class="about-bring" aria-labelledby="bring-title"><h2 id="bring-title"></h2><ul id="bring-list"></ul></section>
+<section class="about-looking" aria-labelledby="looking-title"><h2 id="looking-title"></h2><p id="looking-text"></p></section>
+<section class="about-skills" aria-labelledby="skills-title"><h2 id="skills-title">Technical skills</h2><div class="chips" id="chips"></div><div id="skill-panels"></div></section>
+</div>
+</section>
+<section id="panel-projects" class="tab-panel" role="tabpanel" tabindex="0" hidden></section>
+<section id="panel-experience" class="tab-panel" role="tabpanel" tabindex="0" hidden></section>
+<nav class="links" id="links" aria-label="Profile links"></nav>
+<div class="actions">
+<!-- Place Middina_Kishore_Resume_ATS.pdf beside index.html. -->
+<a class="action primary" id="resume" href="Middina_Kishore_Resume_ATS.pdf" download="Middina_Kishore_Resume.pdf" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span id="resume-label"></span></a>
+<a class="action secondary" id="hello">Say hello</a></div>
+<div class="more-actions"><span id="more-label"></span><div class="actions">
+<button class="action ghost" id="save" type="button">Save Contact</button><button class="action ghost" id="copy" type="button">Copy Email</button><button class="action ghost" id="share" type="button">Share</button></div></div>
+<div class="copy-details-line"><span id="copy-details-prompt"></span><button id="copy-details" type="button"></button></div>
+<p class="hint" id="shortcut-hint"></p>
+</article>
+</main>
+<dialog id="share-dialog" aria-labelledby="share-title">
+<h2 id="share-title"></h2>
+<canvas id="qr" width="296" height="296" role="img" hidden></canvas>
+<p id="qr-fallback" hidden></p>
+<a id="share-url" class="action"></a>
+<button class="action" id="close-share" type="button"></button>
+</dialog>
+<dialog id="project-dialog" role="dialog" aria-modal="true" aria-labelledby="project-title">
+<button class="action" id="close-project" type="button"></button>
+<h2 id="project-title"></h2>
+<p class="project-subtitle" id="project-subtitle"></p>
+<h3 id="project-built-label"></h3><p id="project-built"></p>
+<h3 id="project-highlights-label"></h3><ul id="project-highlights"></ul>
+<h3 id="project-tech-label"></h3><div class="project-tags" id="project-tech"></div>
+<p><strong id="project-role-label"></strong> <span id="project-role"></span></p>
+<div class="project-dialog-nav">
+<a class="action primary" id="project-live" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5h6v6m0-6-9 9M11 5H5v14h14v-6"/></svg><span></span></a>
+<a class="action" id="project-code" target="_blank" rel="noopener noreferrer" hidden></a>
+</div>
+<div class="project-dialog-nav">
+<button class="action" id="project-prev" type="button"></button>
+<button class="action" id="project-next" type="button"></button>
+</div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module">
+// CONFIG — edit these values to personalize your profile.
+const config = {
+  name: 'Middina Kishore',
+  initials: 'MK',
+  role: 'Software Engineer (Fresher) | Python, Cloud & AI',
+  greeting: "Hi, I'm Kishore 👋",
+  tagline: 'I build AI-powered apps and ship them to the cloud.',
+  about: {
+    intro: "I'm a Computer Science (Data Science) student at NRI Institute of Technology, Vijayawada, graduating in 2027. I enjoy building AI-powered applications with Python and Flask and deploying them on AWS.",
+    bringTitle: 'What I bring',
+    bullets: [
+      'Built and launched Career AI, an AI interview preparation platform, live on Vercel',
+      'Designed ReconAI, a procurement analytics tool using Flask, SQL and the Gemini API',
+      'Hands-on cloud experience with AWS (EC2, VPC, IAM, S3, Lambda) and Docker',
+      'Solid problem-solving foundation from 170+ LeetCode problems'
+    ],
+    lookingTitle: 'Looking for',
+    lookingText: 'My first Software Engineer role, where I can contribute to a team and keep growing in cloud and DevOps.'
+  },
+  location: 'Andhra Pradesh, India',
+  availability: 'Open to opportunities',
+  contactName: {family: 'Middina', given: 'Kishore'},
+  contactFile: 'Middina_Kishore.vcf',
+  skills: [
+    {name: 'Python & Backend', details: ['Flask', 'REST APIs', 'MySQL', 'Gemini API']},
+    {name: 'AWS Cloud & DevOps', details: ['EC2', 'VPC', 'IAM', 'S3', 'Lambda', 'Docker', 'Nginx', 'Linux']},
+    {name: 'Web Development', details: ['HTML', 'CSS', 'JavaScript', 'Git & GitHub']}
+  ],
+  email: 'middinakishoreyadav2005@gmail.com',
+  github: 'https://github.com/Kishore-dev-96',
+  linkedin: 'https://www.linkedin.com/in/middina-kishore-9746832b9',
+  portfolio: 'https://devkishore-portfolio.netlify.app/',
+  leetcode: 'https://leetcode.com/u/Br3edm157M/',
+  resumeFile: 'Middina_Kishore_Resume_ATS.pdf',
+  resumeName: 'Middina_Kishore_Resume.pdf',
+  tabs: ['About', 'Projects', 'Experience'],
+  projects: [
+    {
+      title: 'Career AI', subtitle: 'AI-Powered Interview Preparation Platform',
+      summary: 'An AI-powered platform that helps candidates prepare for interviews in one place.',
+      tools: ['Python', 'REST APIs', 'AI/ML', 'Vercel'],
+      highlights: [
+        'Built 4 modules: interview questions, resume analysis, coding assessments and aptitude tests.',
+        'Developed the Python backend and REST APIs connecting the AI/ML components to every module.',
+        'Launched live on Vercel so anyone can use it online through a public link.'
+      ],
+      role: 'Developer', live: 'https://carrerai-interview.vercel.app/', code: ''
+    },
+    {
+      title: 'ReconAI', subtitle: 'AI-Powered Procurement Intelligence Platform',
+      summary: 'A procurement analytics system that answers natural-language questions about procurement data.',
+      tools: ['Python', 'Flask', 'SQL', 'Gemini API'],
+      highlights: [
+        'Designed with Flask and SQL, using the Gemini API to answer natural-language questions about procurement data.',
+        'Implemented automated 3-way matching of purchase orders, goods receipts and supplier invoices.',
+        'Integrated discrepancy detection, policy-based risk assessment, secure SQL validation and evidence-backed analytical reporting.'
+      ],
+      role: 'Developer', live: 'https://reconai-1qw3.onrender.com/', code: ''
+    }
+  ],
+  experience: [
+    {title: 'AWS with DevOps Intern', organization: 'EWB Courses, Visakhapatnam',
+      type: 'Internship (1 month)', summary: 'Completed the AWS with DevOps internship and a real-world project, an AWS VPC peering setup.',
+      tools: ['AWS','VPC','DevOps']},
+    {title: 'Front End Developer', organization: 'Zethata Algorithms Private Limited',
+      type: 'Project task', summary: 'Built a multi-step loan application form as a front-end task.',
+      tools: ['HTML','CSS','JavaScript']},
+    {title: 'Python Development & Data Analytics Intern', organization: 'QSkill / SR India',
+      type: 'Internship', summary: 'Created 3 Python projects: a sentiment analysis web app (Flask, TextBlob), a property price prediction model, and a Gemini API conversational memory system.',
+      tools: ['Python','Flask','Gemini API']}
+  ],
+  labels: {
+    details: 'View details',
+    built: 'What I built', highlights: 'Highlights', tech: 'Tech used', role: 'Role',
+    live: 'Open live project', code: 'View code', previous: 'Previous project',
+    next: 'Next project', closeProject: 'Close project details',
+    resume: 'Download Resume', resumeReady: 'Resume downloading, thanks for your interest!',
+    more: 'More',
+    contactSaved: 'Contact file downloaded. Open it to add me to your contacts.',
+    copyPrompt: "Can't open the file?", copyDetails: 'Copy my details',
+    detailsCopied: 'Your contact details have been copied.', copyFailed: 'Could not copy details',
+    save: 'Save Contact', copy: 'Copy Email', hello: 'Say hello', share: 'Share',
+    theme: 'Dark mode', skills: 'Technical skills',
+    shareTitle: 'Share portfolio', close: 'Close', qr: 'QR code for the portfolio',
+    qrFallback: 'QR code unavailable. Use the portfolio link below.',
+    hint: 'Keyboard shortcuts: T for theme · R for resume',
+    links: {github: 'GitHub', linkedin: 'LinkedIn', portfolio: 'Portfolio', leetcode: 'LeetCode'}
+  },
+  photo: 'profile.jpg',
+  photoAlt: 'Portrait of Middina Kishore',
+  copiedMessage: "Email copied, can't wait to hear from you!"
+};
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const system = matchMedia('(prefers-color-scheme: dark)');
+let chosen = false;
+try { chosen = ['light','dark'].includes(localStorage.getItem('profile-theme')); } catch {}
+// UTILITIES
+let toastTimer;
+function toast(message) {
+  $('toast').textContent = message;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').textContent = '', 3000);
+}
+function syncTheme() {
+  $('theme').setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+  window.dispatchEvent(new Event('profile-render'));
+}
+$('theme').addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  chosen = true;
+  try { localStorage.setItem('profile-theme', root.dataset.theme); } catch {}
+  syncTheme();
+});
+system.addEventListener('change', () => {
+  if (!chosen) { root.dataset.theme = system.matches ? 'dark' : 'light'; syncTheme(); }
+});
+syncTheme();
+document.title = config.name + ' · Profile';
+for (const key of ['name','role','location','tagline','availability']) $(key).textContent = config[key];
+$('about-intro').textContent = config.about.intro;
+$('bring-title').textContent = config.about.bringTitle;
+for (const text of config.about.bullets) {
+  const item = document.createElement('li');
+  item.textContent = text; $('bring-list').append(item);
+}
+$('looking-title').textContent = config.about.lookingTitle;
+$('looking-text').textContent = config.about.lookingText;
+// Only insert a successfully loaded image, keeping the initials visible on failure.
+$('avatar-face').textContent = config.initials;
+if (config.photo) {
+  const photo = new Image();
+  photo.alt = config.photoAlt;
+  photo.onload = () => {
+    $('avatar-face').replaceChildren(photo);
+    $('avatar-face').removeAttribute('aria-hidden');
+  };
+  photo.onerror = () => { /* Keep the initials. */ };
+  photo.src = config.photo;
+}
+// Animate whole characters so the greeting emoji stays intact.
+$('greeting-reader').textContent = config.greeting;
+let typingTimer;
+function greet() {
+  clearInterval(typingTimer);
+  const greeting = $('greeting');
+  if (reduced.matches) { greeting.textContent = config.greeting; return; }
+  const chars = Array.from(config.greeting);
+  let index = 0;
+  greeting.textContent = '';
+  typingTimer = setInterval(() => {
+    greeting.textContent = chars.slice(0, ++index).join('');
+    if (index >= chars.length) clearInterval(typingTimer);
+  }, 55);
+}
+greet();
+reduced.addEventListener('change', greet);
+// Tabs use roving focus and automatic activation.
+const tabKeys = ['about','projects','experience'];
+const tabButtons = config.tabs.map((label,i) => {
+  const button = document.createElement('button');
+  button.type = 'button'; button.id = 'tab-' + tabKeys[i];
+  button.textContent = label; button.setAttribute('role','tab');
+  button.setAttribute('aria-controls','panel-' + tabKeys[i]);
+  $('panel-' + tabKeys[i]).setAttribute('aria-labelledby',button.id);
+  $('tabs').insertBefore(button, $('tabs').querySelector('.tab-indicator'));
+  return button;
+});
+let selectedTab = 0;
+function positionIndicator() {
+  const button = tabButtons[selectedTab], indicator = $('tabs').querySelector('.tab-indicator');
+  indicator.style.width = button.offsetWidth + 'px';
+  indicator.style.transform = 'translateX(' + button.offsetLeft + 'px)';
+}
+function selectTab(index, focus = false) {
+  selectedTab = index;
+  tabButtons.forEach((button,i) => {
+    button.setAttribute('aria-selected',String(i === index));
+    button.tabIndex = i === index ? 0 : -1;
+    $('panel-' + tabKeys[i]).hidden = i !== index;
+  });
+  positionIndicator();
+  if (focus) { tabButtons[index].focus(); tabButtons[index].scrollIntoView({block:'nearest',inline:'nearest'}); }
+}
+tabButtons.forEach((button,i) => {
+  button.addEventListener('click', () => selectTab(i));
+  button.addEventListener('keydown', e => {
+    let next;
+    if (e.key === 'ArrowRight') next = (i+1)%tabButtons.length;
+    else if (e.key === 'ArrowLeft') next = (i+tabButtons.length-1)%tabButtons.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabButtons.length-1;
+    else return;
+    e.preventDefault(); selectTab(next,true);
+  });
+});
+selectTab(0);
+window.addEventListener('resize',positionIndicator);
+// Projects are rendered from config. The stretched button makes the full card clickable.
+function projectTags(target, tools) {
+  target.replaceChildren();
+  tools.forEach(tool => {
+    const tag = document.createElement('span');
+    tag.className = 'project-tag'; tag.textContent = tool; target.append(tag);
+  });
+}
+const projectPanel = $('panel-projects');
+const grid = document.createElement('div'); grid.className = 'project-grid';
+projectPanel.append(grid);
+const projectDialog = $('project-dialog');
+let projectIndex = 0, projectOpener = null, previousOverflow = '', closing = false;
+function showProject(index) {
+  projectIndex = (index + config.projects.length) % config.projects.length;
+  const project = config.projects[projectIndex];
+  $('project-title').textContent = project.title;
+  $('project-subtitle').textContent = project.subtitle;
+  $('project-built').textContent = project.summary;
+  $('project-highlights').replaceChildren();
+  project.highlights.forEach(item => {
+    const li = document.createElement('li'); li.textContent = item; $('project-highlights').append(li);
+  });
+  projectTags($('project-tech'),project.tools);
+  $('project-role').textContent = project.role;
+  for (const [id,url] of [['project-live',project.live],['project-code',project.code]]) {
+    $(id).hidden = !url;
+    if (url) $(id).href = url; else $(id).removeAttribute('href');
+  }
+  projectDialog.scrollTop = 0;
+}
+function openProject(index, opener) {
+  projectOpener = opener; closing = false;
+  projectDialog.classList.remove('closing');
+  showProject(index);
+  previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  projectDialog.showModal(); $('close-project').focus();
+}
+function closeProject() {
+  if (closing || !projectDialog.open) return;
+  closing = true;
+  if (reduced.matches) projectDialog.close();
+  else {
+    projectDialog.classList.add('closing');
+    setTimeout(() => { if (projectDialog.open) projectDialog.close(); },180);
+  }
+}
+$('project-built-label').textContent = config.labels.built;
+$('project-highlights-label').textContent = config.labels.highlights;
+$('project-tech-label').textContent = config.labels.tech;
+$('project-role-label').textContent = config.labels.role + ':';
+$('project-live').querySelector('span').textContent = config.labels.live;
+$('project-code').textContent = config.labels.code;
+$('close-project').textContent = config.labels.closeProject;
+$('project-prev').textContent = '← ' + config.labels.previous;
+$('project-next').textContent = config.labels.next + ' →';
+$('close-project').addEventListener('click',closeProject);
+$('project-prev').addEventListener('click',() => { if (!closing) showProject(projectIndex-1); });
+$('project-next').addEventListener('click',() => { if (!closing) showProject(projectIndex+1); });
+projectDialog.addEventListener('cancel',e => { e.preventDefault(); closeProject(); });
+projectDialog.addEventListener('click',e => {
+  if (e.target !== projectDialog) return;
+  const r = projectDialog.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeProject();
+});
+projectDialog.addEventListener('close',() => {
+  document.body.style.overflow = previousOverflow;
+  projectDialog.classList.remove('closing'); closing = false;
+  if (projectOpener) projectOpener.focus();
+  projectOpener = null;
+});
+projectDialog.addEventListener('keydown',e => {
+  if (e.key !== 'Tab') return;
+  const items = [...projectDialog.querySelectorAll('button, a[href]')].filter(el => !el.hidden && !el.disabled);
+  const first = items[0], last = items[items.length-1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+config.projects.forEach((project,i) => {
+  const card = document.createElement('article'); card.className = 'project-card';
+  const title = document.createElement('h3'); title.textContent = project.title;
+  const subtitle = document.createElement('p'); subtitle.className = 'project-subtitle'; subtitle.textContent = project.subtitle;
+  const summary = document.createElement('p'); summary.className = 'project-summary'; summary.textContent = project.summary;
+  const tags = document.createElement('div'); tags.className = 'project-tags'; projectTags(tags,project.tools);
+  const button = document.createElement('button'); button.type = 'button'; button.className = 'project-trigger';
+  button.textContent = config.labels.details; button.setAttribute('aria-label',config.labels.details + ': ' + project.title);
+  button.addEventListener('click',() => openProject(i,button));
+  card.append(title,subtitle,summary,tags,button); grid.append(card);
+});
+const experienceGrid = document.createElement('div');
+experienceGrid.className = 'experience-grid';
+$('panel-experience').append(experienceGrid);
+config.experience.forEach(entry => {
+  const card = document.createElement('article'); card.className = 'project-card experience-card';
+  const badge = document.createElement('span'); badge.className = 'experience-badge'; badge.textContent = entry.type;
+  const title = document.createElement('h3'); title.textContent = entry.title;
+  const organization = document.createElement('p'); organization.className = 'project-subtitle'; organization.textContent = entry.organization;
+  const summary = document.createElement('p'); summary.className = 'experience-summary'; summary.textContent = entry.summary;
+  const tags = document.createElement('div'); tags.className = 'project-tags'; projectTags(tags,entry.tools);
+  card.append(badge,title,organization,summary,tags); experienceGrid.append(card);
+});
+$('hello').href = 'mailto:' + config.email;
+$('save').textContent = config.labels.save;
+$('copy').textContent = config.labels.copy;
+$('hello').textContent = config.labels.hello;
+$('share').textContent = config.labels.share;
+$('theme').textContent = config.labels.theme;
+$('skills-title').textContent = config.labels.skills;
+// Icon links use local SVG paths.
+const icons = {
+  github: '<path d="M9 19c-4 1-4-2-6-2m12 5v-4c0-1 .1-2-1-3 3 0 6-1 6-6 0-1-.3-2-1-3 0-1 0-3-1-4-2 0-3 1-4 2-2-.5-4-.5-6 0C7 3 6 2 4 2 3 3 3 5 3 6c-.7 1-1 2-1 3 0 5 3 6 6 6-1 1-1 2-1 3v4"/>',
+  linkedin: '<path d="M4 9v11M4 4v1M9 20V9h4v2c1-2 6-3 6 3v6M13 20v-6"/>',
+  leetcode: '<path d="m15 3-9 9 7 7c2 2 5 2 8 0M9 8c-3-1-6 2-5 5m9-1h8"/>',
+  portfolio: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18"/>'
+};
+for (const key of Object.keys(icons)) {
+  const link = document.createElement('a');
+  link.className = 'icon-link'; link.setAttribute('aria-label',config.labels.links[key]);
+  link.href = config[key];
+  link.target = '_blank'; link.rel = 'noopener noreferrer';
+  link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icons[key] + '</svg>';
+  const label = document.createElement('span');
+  label.textContent = config.labels.links[key]; link.append(label);
+  $('links').append(link);
+}
+$('resume-label').textContent = config.labels.resume;
+$('resume').href = config.resumeFile;
+$('resume').download = config.resumeName;
+// Place the PDF beside index.html. The native link works with file:// and HTTP.
+$('resume').addEventListener('click', () => toast(config.labels.resumeReady));
+$('more-label').textContent = config.labels.more;
+$('shortcut-hint').textContent = config.labels.hint;
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey ||
+      $('share-dialog').open || $('project-dialog').open || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.key.toLowerCase() === 't') { e.preventDefault(); $('theme').click(); }
+  if (e.key.toLowerCase() === 'r') { e.preventDefault(); $('resume').click(); }
+});
+// Load the QR library only when sharing. The portfolio link remains available if it fails.
+const dialog = $('share-dialog');
+$('share-title').textContent = config.labels.shareTitle;
+$('close-share').textContent = config.labels.close;
+$('qr').setAttribute('aria-label',config.labels.qr);
+$('qr-fallback').textContent = config.labels.qrFallback;
+$('share-url').href = config.portfolio;
+$('share-url').textContent = config.portfolio;
+let qrLibrary;
+function loadQr() {
+  if (window.qrcode) return Promise.resolve();
+  if (!qrLibrary) qrLibrary = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    const fail = () => { clearTimeout(timeout); script.remove(); reject(new Error()); };
+    const timeout = setTimeout(fail, 8000);
+    script.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (window.qrcode) resolve(); else fail();
+    };
+    script.onerror = fail;
+    document.head.append(script);
+  }).catch(error => { qrLibrary = null; throw error; });
+  return qrLibrary;
+}
+async function drawQr() {
+  $('qr').hidden = true; $('qr-fallback').hidden = true;
+  try {
+    await loadQr();
+    const code = window.qrcode(0,'M');
+    code.addData(config.portfolio); code.make();
+    const n = code.getModuleCount(), scale = 8, margin = 4;
+    const canvas = $('qr'), ctx = canvas.getContext('2d');
+    canvas.width = canvas.height = (n + margin*2)*scale;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#000';
+    for (let y=0;y<n;y++) for (let x=0;x<n;x++)
+      if (code.isDark(y,x)) ctx.fillRect((x+margin)*scale,(y+margin)*scale,scale,scale);
+    canvas.hidden = false;
+  } catch { $('qr-fallback').hidden = false; }
+}
+$('share').addEventListener('click', () => {
+  dialog.showModal(); $('close-share').focus(); drawQr();
+});
+$('close-share').addEventListener('click', () => dialog.close());
+dialog.addEventListener('click', e => {
+  if (e.target !== dialog) return;
+  const r = dialog.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
+});
+dialog.addEventListener('close', () => $('share').focus());
+dialog.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const first = $('share-url'), last = $('close-share');
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+// INTERACTIONS
+let chipActive = -1, orbActive = -1, hoveredChip = -1, focusedChip = -1;
+function updateChip() {
+  chipActive = hoveredChip >= 0 ? hoveredChip : focusedChip;
+  highlight();
+}
+const chips = config.skills.map((skill, i) => {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'chip'; button.textContent = skill.name;
+  const panel = document.createElement('p');
+  panel.id = 'skill-panel-' + i; panel.className = 'skill-details';
+  button.id = 'skill-button-' + i;
+  panel.setAttribute('aria-labelledby', button.id);
+  panel.textContent = skill.details.join(' · '); panel.hidden = true;
+  button.setAttribute('aria-expanded','false');
+  button.setAttribute('aria-controls',panel.id);
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded',String(!panel.hidden));
+  });
+  $('skill-panels').append(panel);
+  button.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hoveredChip = i; updateChip(); } });
+  button.addEventListener('pointerleave', () => { hoveredChip = -1; updateChip(); });
+  button.addEventListener('focus', () => { focusedChip = i; updateChip(); });
+  button.addEventListener('blur', () => { focusedChip = -1; updateChip(); });
+  $('chips').append(button);
+  return button;
+});
+function highlight() {
+  chips.forEach((chip,i) => chip.classList.toggle('active', i === (orbActive >= 0 ? orbActive : chipActive)));
+  window.dispatchEvent(new Event('profile-render'));
+}
+// Clipboard fallback also supports pages opened directly from disk.
+async function copyText(text) {
+  try {
+    if (!navigator.clipboard) throw new Error();
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const previous = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = text; field.style.position = 'fixed'; field.style.opacity = '0';
+    document.body.append(field); field.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    field.remove(); previous?.focus();
+    return ok;
+  }
+}
+$('copy').addEventListener('click', async () => {
+  const ok = await copyText(config.email);
+  toast(ok ? config.copiedMessage : config.labels.copyFailed);
+});
+$('copy-details-prompt').textContent = config.labels.copyPrompt;
+$('copy-details').textContent = config.labels.copyDetails;
+$('copy-details').addEventListener('click', async () => {
+  const details = [config.name, config.role, config.email, config.github,
+    config.linkedin, config.portfolio, config.leetcode].filter(value => value?.trim()).join('\n');
+  const ok = await copyText(details);
+  toast(ok ? config.labels.detailsCopied : config.labels.copyFailed);
+});
+// vCard text escaping and folding use UTF-8 octets, including the continuation space.
+function vcardText(value) {
+  return String(value).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n')
+    .replace(/;/g,'\\;').replace(/,/g,'\\,');
+}
+function foldVcardLine(line) {
+  const encoder = new TextEncoder();
+  let result = '', bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 75) { result += '\r\n '; bytes = 1; }
+    result += char; bytes += size;
+  }
+  return result;
+}
+function makeVcard() {
+  const lines = ['BEGIN:VCARD','VERSION:3.0'];
+  const present = value => typeof value === 'string' && value.trim() !== '';
+  const add = (key,value) => { if (present(value)) lines.push(key + ':' + vcardText(value)); };
+  const family = config.contactName?.family || '', given = config.contactName?.given || '';
+  if (present(family) || present(given)) lines.push('N:' + [family,given,'','',''].map(vcardText).join(';'));
+  else if (present(config.name)) lines.push('N:' + vcardText(config.name) + ';;;;');
+  add('FN',config.name);
+  add('TITLE',config.role);
+  add('EMAIL',config.email);
+  add('NOTE',config.location);
+  for (const url of [config.github,config.linkedin,config.portfolio]) add('URL',url);
+  lines.push('END:VCARD');
+  return lines.map(foldVcardLine).join('\r\n') + '\r\n';
+}
+$('save').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([makeVcard()], {type:'text/vcard;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url; link.download = config.contactFile;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(config.labels.contactSaved);
+});
+const cardEl = document.querySelector('.card');
+const fine = matchMedia('(hover: hover) and (pointer: fine)');
+let tiltFrame = 0, tiltPoint = null;
+cardEl.addEventListener('pointermove', e => {
+  if (!fine.matches || reduced.matches || e.pointerType !== 'mouse') return;
+  tiltPoint = {x:e.clientX, y:e.clientY};
+  if (tiltFrame) return;
+  tiltFrame = requestAnimationFrame(() => {
+    tiltFrame = 0;
+    if (!tiltPoint) return;
+    const r = cardEl.getBoundingClientRect();
+    cardEl.style.transform = 'perspective(1000px) rotateX(' + ((.5-(tiltPoint.y-r.top)/r.height)*5) + 'deg) rotateY(' + (((tiltPoint.x-r.left)/r.width-.5)*5) + 'deg)';
+  });
+});
+function resetTilt() {
+  cancelAnimationFrame(tiltFrame); tiltFrame=0; tiltPoint=null;
+  cardEl.style.transform = '';
+}
+cardEl.addEventListener('pointerleave', resetTilt);
+reduced.addEventListener('change', resetTilt);
+fine.addEventListener('change', resetTilt);
+// SCENE — the CSS gradient remains visible if WebGL or the CDN is unavailable.
+async function startScene() {
+  if (!window.WebGLRenderingContext) return;
+  const THREE = await import('three');
+  const canvas = $('sky');
+  let cleanup = null;
+  function mount() {
+    if (cleanup) return;
+    const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:false});
+    renderer.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(55, 1, .1, 100);
+    camera.position.z = 12;
+    const stars = new THREE.Group();
+    scene.add(stars);
+    const geo = new THREE.BufferGeometry();
+    const starMat = new THREE.PointsMaterial({size:.035, transparent:true, opacity:.8});
+    stars.add(new THREE.Points(geo, starMat));
+    let starCount = 0;
+    function updateStars() {
+      const count = innerWidth < 700 ? 400 : 1400;
+      if (count === starCount) return;
+      starCount = count;
+      const positions = new Float32Array(count * 3);
+      for (let i=0; i<count; i++) {
+        positions[i*3] = (Math.random()-.5)*40;
+        positions[i*3+1] = (Math.random()-.5)*26;
+        positions[i*3+2] = (Math.random()-.5)*24;
+      }
+      // Release the old GPU buffer before replacing its attribute.
+      geo.dispose();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+      geo.computeBoundingSphere();
+    }
+    const sphere = new THREE.SphereGeometry(.19,20,12);
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 64;
+    const ctx = glowCanvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(32,32,0,32,32,32);
+    gradient.addColorStop(0,'rgba(255,255,255,1)');
+    gradient.addColorStop(.25,'rgba(255,255,255,.55)');
+    gradient.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient; ctx.fillRect(0,0,64,64);
+    const texture = new THREE.CanvasTexture(glowCanvas);
+    const orbs = [0x6e8cff,0xb46bff,0xff947b].map(color => {
+      const mesh = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({color}));
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map:texture,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+      }));
+      glow.scale.set(1.4,1.4,1); mesh.add(glow); scene.add(mesh);
+      return mesh;
+    });
+    const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
+    const projected = new THREE.Vector3();
+    let frame = 0, last = 0, time = 0, disposed = false, lost = false;
+    const dawn = new THREE.Color(0x9a83be), night = new THREE.Color(0xa9c9ff);
+    starMat.color.copy(root.dataset.theme === 'dark' ? night : dawn);
+    function requestRender() {
+      if (!frame && !document.hidden && !disposed && !lost) frame = requestAnimationFrame(render);
+    }
+    function render(now) {
+      frame = 0;
+      if (document.hidden || disposed || lost) return;
+      const dt = last ? Math.min((now-last)/1000,.05) : 0;
+      last = now;
+      if (!reduced.matches) time += dt;
+      const target = root.dataset.theme === 'dark' ? night : dawn;
+      if (reduced.matches) starMat.color.copy(target);
+      else starMat.color.lerp(target, 1-Math.exp(-dt*5));
+      stars.rotation.y = time*.025;
+      const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*12;
+      const halfWidth = halfHeight*camera.aspect;
+      orbs.forEach((orb,i) => {
+        const a = time*.19 + i*Math.PI*2/3;
+        if (innerWidth < 700) {
+          // Keep all three orbs reachable beside the theme control on narrow screens.
+          const depth = 13 + Math.sin(a)*.3;
+          const unit = Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*depth;
+          const x = -.87 + i*.29 + Math.cos(a)*.035;
+          const y = 1 - (64 + Math.sin(a)*4)/Math.max(1,innerHeight);
+          orb.position.set(x*unit*camera.aspect, y*unit, 12-depth);
+        } else {
+          orb.position.set(Math.cos(a)*halfWidth*.87,
+            Math.sin(a*1.3+i)*halfHeight*.76, Math.sin(a)*2-1);
+        }
+        const active = i === (orbActive >= 0 ? orbActive : chipActive);
+        orb.scale.setScalar(active ? 1.8 : 1);
+      });
+      scene.updateMatrixWorld();
+      renderer.render(scene,camera);
+      if (!reduced.matches) requestRender();
+    }
+    function resize() {
+      const width = Math.max(1, innerWidth), height = Math.max(1, innerHeight);
+      camera.aspect = width/height; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1,2));
+      renderer.setSize(width,height);
+      updateStars(); requestRender();
+    }
+    function pick(e) {
+      // The card covers the canvas. Never pick through its controls.
+      if (e.target.closest('.card, #theme, #toast')) {
+        if (orbActive !== -1) { orbActive = -1; highlight(); requestRender(); }
+        return;
+      }
+      pointer.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1);
+      ray.setFromCamera(pointer,camera);
+      const hit = ray.intersectObjects(orbs,false)[0];
+      let index = hit ? orbs.indexOf(hit.object) : -1;
+      if (index < 0 && e.pointerType !== 'mouse') {
+        // Allow a 44px touch target around the small rendered spheres.
+        let nearest = 22;
+        orbs.forEach((orb,i) => {
+          projected.copy(orb.position).project(camera);
+          const distance = Math.hypot((projected.x+1)*innerWidth/2-e.clientX,
+            (1-projected.y)*innerHeight/2-e.clientY);
+          if (distance < nearest) { nearest=distance; index=i; }
+        });
+      }
+      if (index !== orbActive) { orbActive = index; highlight(); requestRender(); }
+    }
+    let tapTimer;
+    function down(e) {
+      pick(e);
+      if (e.pointerType !== 'mouse' && orbActive >= 0) {
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => { orbActive=-1; highlight(); requestRender(); },1600);
+      }
+    }
+    function move(e) { if (e.pointerType === 'mouse') pick(e); }
+    function leave() { orbActive = -1; highlight(); requestRender(); }
+    function visibility() {
+      if (document.hidden) { cancelAnimationFrame(frame); frame=0; }
+      last=0;
+      if (!document.hidden) requestRender();
+    }
+    function motion() { last=0; requestRender(); }
+    function contextLost() {
+      lost=true; cancelAnimationFrame(frame); frame=0; canvas.style.visibility='hidden';
+    }
+    function contextRestored() {
+      lost=false; last=0; canvas.style.visibility=''; requestRender();
+    }
+    window.addEventListener('resize',resize);
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerdown',down);
+    document.documentElement.addEventListener('pointerleave',leave);
+    document.addEventListener('visibilitychange',visibility);
+    reduced.addEventListener('change',motion);
+    window.addEventListener('profile-render',requestRender);
+    canvas.addEventListener('webglcontextlost',contextLost);
+    canvas.addEventListener('webglcontextrestored',contextRestored);
+    cleanup = () => {
+      disposed=true; cancelAnimationFrame(frame); clearTimeout(tapTimer);
+      window.removeEventListener('resize',resize);
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerdown',down);
+      document.documentElement.removeEventListener('pointerleave',leave);
+      document.removeEventListener('visibilitychange',visibility);
+      reduced.removeEventListener('change',motion);
+      window.removeEventListener('profile-render',requestRender);
+      canvas.removeEventListener('webglcontextlost',contextLost);
+      canvas.removeEventListener('webglcontextrestored',contextRestored);
+      geo.dispose(); starMat.dispose(); sphere.dispose(); texture.dispose();
+      orbs.forEach(o => { o.material.dispose(); o.children[0].material.dispose(); });
+      renderer.dispose(); cleanup=null;
+    };
+    resize();
+  }
+  window.addEventListener('pagehide', () => { if (cleanup) cleanup(); });
+  window.addEventListener('pageshow', () => { if (!cleanup) { try { mount(); } catch { canvas.style.visibility='hidden'; } } });
+  mount();
+}
+startScene().catch(() => { $('sky').style.visibility='hidden'; });
+</script>
+</body>
+</html>
+
+
